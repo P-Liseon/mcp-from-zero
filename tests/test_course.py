@@ -45,6 +45,9 @@ class CourseTests(unittest.IsolatedAsyncioTestCase):
                 q, steps, final = plan(n)
                 answer = await run(c, q, MATH | READ, replay(steps, final))
                 self.assertIn(marker, answer)
+                if n == 30:
+                    self.assertIn("stock 查到 MILK 库存 195 瓶", answer)
+                    self.assertIn("《发货规则.txt》规定每箱 12 瓶", answer)
 
     async def test_id_and_context(self):
         turns = []

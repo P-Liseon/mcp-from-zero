@@ -36,7 +36,10 @@ def plan(n):
             # 回放已选好 12，验证数据仍符合练习题的前提。
             lambda r: ("multiply", {"a": 8, "b": bottles(r[1])}),
             lambda r: ("subtract", {"a": r[0], "b": r[2]}),
-        ], lambda r: f"按《{r[1][0]['source']}》，库存 {r[0]}，发出 {r[2]}，剩 {r[3]} 瓶。"
+        ], lambda r: (
+            f"stock 查到 MILK 库存 {r[0]} 瓶。《{r[1][0]['source']}》规定每箱 {bottles(r[1])} 瓶。"
+            f"若发出 8 箱，共 {r[2]} 瓶，剩 {r[3]} 瓶。"
+        )
     return QUESTION, [
         verify, lambda r: ("subtract", {"a": 195, "b": r[0]}),
     ], lambda r: f"每组 24 瓶，共分出 {r[0]} 瓶，余 {r[1]} 瓶。"
