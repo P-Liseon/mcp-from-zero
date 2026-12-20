@@ -4,11 +4,21 @@ from unittest.mock import patch
 
 from mcp import Client
 from knowledge import search_docs, terms
+from rerank import rerank
 from semantic import cosine
 from server import build_server
 
 
 class RetrievalTests(unittest.IsolatedAsyncioTestCase):
+    def test_rerank_is_only_a_permutation(self):
+        hits = [{"quote": word} for word in ("资料甲", "资料乙", "资料丙")]
+        with patch("rerank.local_chat", return_value={"content": "[3, 1, 2]"}):
+            self.assertEqual(rerank("问题", hits), [hits[2], hits[0], hits[1]])
+        for bad in ("[3, 1]", "[1, 1]", "[2]", "[true, 2]"):
+            with patch("rerank.local_chat", return_value={"content": bad}):
+                with self.assertRaises(ValueError):
+                    rerank("问题", hits[:2])
+
     def test_literal_terms(self):
         self.assertEqual(terms("一箱装几瓶"), {"一箱", "箱装", "装几", "几瓶"})
         self.assertEqual(search_docs("一箱装几瓶"), [])
