@@ -3,7 +3,7 @@ import json
 import sqlite3
 from contextlib import closing
 from http.client import HTTPConnection
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 API_HOST = "127.0.0.1"
@@ -11,6 +11,8 @@ API_PORT = 18768
 
 
 class ProductAPI(BaseHTTPRequestHandler):
+    timeout = 10
+
     def do_GET(self):
         if self.path != "/products/MILK":
             self.send_error(404)
@@ -46,7 +48,12 @@ def stock(sku: str) -> int:
     return row[0]
 
 
+def product_server(port=API_PORT):
+    # 浏览器可能预先打开空闲连接，其他请求需要能同时处理。
+    return ThreadingHTTPServer((API_HOST, port), ProductAPI)
+
+
 if __name__ == "__main__":
-    with HTTPServer((API_HOST, API_PORT), ProductAPI) as api:
+    with product_server() as api:
         print(f"商品模拟接口 http://{API_HOST}:{API_PORT}/products/MILK")
         api.serve_forever()

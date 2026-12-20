@@ -6,12 +6,12 @@ import sys
 import unittest
 from pathlib import Path
 from threading import Thread
-from http.server import HTTPServer
+from socket import create_connection
 
 from mcp import Client
 from jsonschema.exceptions import ValidationError
 from agent import run, MATH, READ, replay
-from inventory import API_HOST, ProductAPI
+from inventory import product_server
 from lab import plan
 import inventory
 from server import build_server
@@ -88,12 +88,14 @@ class CourseTests(unittest.IsolatedAsyncioTestCase):
 
     def test_local_api(self):
         old = inventory.API_PORT
-        with HTTPServer((API_HOST, 0), ProductAPI) as api:
+        with product_server(0) as api:
             inventory.API_PORT = api.server_port
             thread = Thread(target=api.serve_forever, daemon=True)
             thread.start()
             try:
-                self.assertEqual(inventory.price_cents(), 350)
+                # 第一个连接只连不发，第二个仍应查到价格。
+                with create_connection(api.server_address, timeout=2):
+                    self.assertEqual(inventory.price_cents(), 350)
             finally:
                 api.shutdown()
                 thread.join()
