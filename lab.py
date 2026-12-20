@@ -9,6 +9,7 @@ import sys
 from mcp import Client, StdioServerParameters
 from agent import MATH, READ, RULES, local_chat, replay, run
 from server import URL
+from semantic import DEFAULT_MODEL
 
 QUESTION = "把 195 瓶牛奶平均分给 8 组，每组最多几瓶，还剩几瓶？"
 PROJECT = "查出 MILK 库存和整箱发货规则。如果发出 8 箱，还剩几瓶？注明依据。"
@@ -118,9 +119,12 @@ async def main(args):
         cmd = ["-X", "utf8", str(Path(__file__).with_name("server.py"))]
         if args.lesson >= 22:
             cmd.append("--extended")
+        if args.semantic:
+            print("向量检索 · 本机嵌入模型", args.semantic)
+            cmd.extend(["--embedding-model", args.semantic])
         service = StdioServerParameters(command=sys.executable, args=cmd)
     print("客户端 PID", os.getpid(), "连接", URL if args.http else "stdio")
-    async with Client(service, read_timeout_seconds=15) as client:
+    async with Client(service, read_timeout_seconds=75 if args.semantic else 15) as client:
         await exercise(client, args)
 
 
@@ -135,7 +139,11 @@ if __name__ == "__main__":
     parser.add_argument("--name", default="库存记录.txt")
     parser.add_argument("--sku", default="MILK")
     parser.add_argument("--query", default="几天内能退货")
+    parser.add_argument("--semantic", nargs="?", const=DEFAULT_MODEL, metavar="MODEL_ID",
+                        help="第 27 课使用 127.0.0.1:1234 的嵌入模型为三份资料排序")
     options = parser.parse_args()
+    if options.semantic and (options.http or options.lesson != 27):
+        parser.error("--semantic 仅用于第 27 课的 stdio 实验")
     if options.live and options.lesson not in {8,9,10,11,12,13,14,15,16,21,28,30}:
         parser.error("本课是直接实验。使用 9、14、28 或 30 体验 --live。")
     try:

@@ -13,7 +13,7 @@ PORT = 18767
 URL = f"http://{HOST}:{PORT}/mcp"
 
 
-def build_server(extended=False):
+def build_server(extended=False, embedding_model=None):
     mcp = MCPServer("Practice")
 
     @mcp.tool()
@@ -37,8 +37,22 @@ def build_server(extended=False):
             except ValueError as exc:
                 raise ToolError(str(exc)) from exc
 
-        for function in (list_files, price_cents, stock, search_docs):
+        for function in (list_files, price_cents, stock):
             mcp.tool()(function)
+        if embedding_model:
+            from semantic import rank_docs
+
+            @mcp.tool(name="search_docs")
+            def semantic_search(query: str) -> list[dict]:
+                """按余弦相似度排列三份练习资料，候选可能与问题无关。"""
+                try:
+                    return rank_docs(query, embedding_model)
+                except OSError as exc:
+                    raise ToolError("请确认 LM Studio 的本机 API 在端口 1234 运行。") from exc
+                except ValueError as exc:
+                    raise ToolError(str(exc)) from exc
+        else:
+            mcp.tool()(search_docs)
     return mcp
 
 
@@ -46,8 +60,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--http", action="store_true")
     parser.add_argument("--extended", action="store_true")
+    parser.add_argument("--embedding-model", help="第 27 课可选的本机向量模型 ID")
     args = parser.parse_args()
-    service = build_server(args.extended)
+    if args.embedding_model and not args.extended:
+        parser.error("向量检索需要 --extended")
+    service = build_server(args.extended, args.embedding_model)
     if args.http:
         print("本机 MCP 地址", URL)
         service.run(transport="streamable-http", host=HOST, port=PORT,
